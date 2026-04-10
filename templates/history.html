@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>History — AnomalyNarrator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}"/>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">
+      <span class="brand-dot"></span>
+      <span class="brand-name">AnomalyNarrator</span>
+    </div>
+    <div class="nav-links">
+      <a href="/"          class="nav-link">Analyze</a>
+      <a href="/dashboard" class="nav-link">Dashboard</a>
+      <a href="/history"   class="nav-link active">History</a>
+      <span class="nav-status" id="navStatus">
+        <span class="status-dot"></span>
+        <span class="status-txt">System Ready</span>
+      </span>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="page-header-inner">
+    <h1>Detection <span class="accent">History</span></h1>
+    <p>{{ history|length }} analyses — most recent first</p>
+  </div>
+</div>
+
+<div class="hist-wrap">
+  {% if not history %}
+    <div class="empty-state card" style="margin-top:1.5rem">
+      No analyses yet. <a href="/">Upload a video →</a>
+    </div>
+  {% else %}
+  <div class="hist-grid">
+    {% for h in history %}
+    <div class="hist-card {% if h.is_anomaly %}hc-anom{% else %}hc-ok{% endif %}">
+      <div class="hc-top">
+        <span class="hc-badge {% if h.is_anomaly %}hc-ab{% else %}hc-ob{% endif %}">
+          {{ h.anomaly_class }}
+        </span>
+        <span class="hc-conf">{{ h.confidence_pct }}%</span>
+      </div>
+      <div class="hc-fname">{{ h.filename }}</div>
+      <div class="hc-narr">
+        {{ h.explanation.narrative[:155] }}{% if h.explanation.narrative|length > 155 %}…{% endif %}
+      </div>
+      <div class="hc-meta">
+        <span>{{ h.duration_sec }}s</span>
+        <span>{{ h.frame_count }} frames</span>
+        <span>{{ h.processing_time }}s</span>
+        <span class="hc-ds">{{ h.get('dataset','UCF-Crime') }}</span>
+        <span class="hc-time">{{ h.timestamp }}</span>
+      </div>
+      <div class="hc-sev {{ h.severity }}">{{ h.explanation.severity_label }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+
+</body>
+</html>

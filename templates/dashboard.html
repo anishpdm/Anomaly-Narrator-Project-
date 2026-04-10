@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — AnomalyNarrator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}"/>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">
+      <span class="brand-dot"></span>
+      <span class="brand-name">AnomalyNarrator</span>
+    </div>
+    <div class="nav-links">
+      <a href="/"          class="nav-link">Analyze</a>
+      <a href="/dashboard" class="nav-link active">Dashboard</a>
+      <a href="/history"   class="nav-link">History</a>
+      <span class="nav-status" id="navStatus">
+        <span class="status-dot"></span>
+        <span class="status-txt">System Ready</span>
+      </span>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="page-header-inner">
+    <h1>Detection <span class="accent">Dashboard</span></h1>
+    <p>Aggregated analytics across all {{ stats.total }} surveillance video analyses.</p>
+  </div>
+</div>
+
+<div class="dash-wrap">
+
+  <!-- KPI ROW -->
+  <div class="kpi-row">
+    <div class="kpi-card">
+      <div class="kpi-num blue">{{ stats.total }}</div>
+      <div class="kpi-lbl">Total Analyzed</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-num red">{{ stats.anomalies }}</div>
+      <div class="kpi-lbl">Anomalies Detected</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-num green">{{ stats.normal }}</div>
+      <div class="kpi-lbl">Normal Scenes</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-num amber">{{ stats.avg_confidence }}%</div>
+      <div class="kpi-lbl">Avg Confidence</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-num" style="font-size:1.1rem;padding-top:.4rem">{{ stats.top_class }}</div>
+      <div class="kpi-lbl">Top Detected Class</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="charts-grid">
+
+    <!-- Class Distribution -->
+    <div class="card">
+      <div class="card-hd">
+        <span class="card-title">Anomaly Class Distribution</span>
+        <span class="card-hint">UCF-Crime</span>
+      </div>
+      {% if stats.class_dist %}
+        {% set max_val = stats.class_dist.values()|max %}
+        <div class="bar-chart" id="classChart">
+          {% for cls, cnt in stats.class_dist.items() %}
+          <div class="bar-item">
+            <span class="bar-label">{{ cls }}</span>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:{{ (cnt/max_val*100)|round }}%;background:var(--blue)"></div>
+            </div>
+            <span class="bar-val">{{ cnt }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">No anomaly data yet. <a href="/">Analyze a video →</a></div>
+      {% endif %}
+    </div>
+
+    <!-- Dataset Distribution -->
+    <div class="card">
+      <div class="card-hd">
+        <span class="card-title">Dataset Distribution</span>
+        <span class="card-hint">All analyses</span>
+      </div>
+      {% if stats.dataset_dist %}
+        {% set ds_max = stats.dataset_dist.values()|max %}
+        <div style="margin-bottom:1.25rem">
+          {% set colors = {'UCF-Crime':'var(--blue)','ShanghaiTech':'var(--purple)','CUHK Avenue':'var(--teal)'} %}
+          {% for ds, cnt in stats.dataset_dist.items() %}
+          <div class="bar-item" style="margin-bottom:.5rem">
+            <span class="bar-label" style="font-family:'DM Mono',monospace;font-size:.74rem">{{ ds }}</span>
+            <div class="bar-track">
+              <div class="bar-fill" style="width:{{ (cnt/ds_max*100)|round }}%;background:{{ colors.get(ds,'var(--blue)') }}"></div>
+            </div>
+            <span class="bar-val">{{ cnt }}</span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- Severity breakdown -->
+        <div style="border-top:1px solid var(--border);padding-top:1rem;margin-top:.5rem">
+          <div class="scores-lbl" style="margin-bottom:.65rem">Severity Breakdown</div>
+          {% for key, label, color in [('high','Critical','var(--red)'),('medium','Warning','var(--amber)'),('low','Notice','var(--blue)'),('none','Clear','var(--green)')] %}
+            {% set cnt = stats.severity_dist.get(key, 0) %}
+            {% if stats.total > 0 %}
+            <div class="bar-item" style="margin-bottom:.4rem">
+              <span class="bar-label">{{ label }}</span>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:{{ (cnt/stats.total*100)|round }}%;background:{{ color }}"></div>
+              </div>
+              <span class="bar-val">{{ cnt }}</span>
+            </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state">No data yet. <a href="/">Analyze a video →</a></div>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <!-- ACTIVITY FEED -->
+  <div class="card">
+    <div class="card-hd">
+      <span class="card-title">Recent Activity</span>
+      <a href="/history" class="card-link">Full history →</a>
+    </div>
+    {% if history %}
+    <div class="activity-feed">
+      {% for h in history[:15] %}
+      <div class="af-item {% if h.is_anomaly %}af-anom{% else %}af-ok{% endif %}">
+        <div class="af-dot"></div>
+        <div>
+          <div class="af-cls">{{ h.anomaly_class }}</div>
+          <div class="af-file">{{ h.filename }}</div>
+        </div>
+        <span class="af-ds">{{ h.get('dataset','UCF-Crime') }}</span>
+        <div class="af-meta">
+          <span class="af-conf">{{ h.confidence_pct }}%</span>
+          <span class="af-time">{{ h.timestamp }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">No activity yet. <a href="/">Analyze a video →</a></div>
+    {% endif %}
+  </div>
+
+</div>
+
+
+
+</body>
+</html>

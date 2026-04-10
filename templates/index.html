@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AnomalyNarrator — Surveillance AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}"/>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-inner">
+    <div class="nav-brand">
+      <span class="brand-dot"></span>
+      <span class="brand-name">AnomalyNarrator</span>
+    </div>
+    <div class="nav-links">
+      <a href="/"          class="nav-link active">Analyze</a>
+      <a href="/dashboard" class="nav-link">Dashboard</a>
+      <a href="/history"   class="nav-link">History</a>
+      <span class="nav-status" id="navStatus">
+        <span class="status-dot"></span>
+        <span class="status-txt">System Ready</span>
+      </span>
+    </div>
+  </div>
+</nav>
+
+<!-- PAGE HEADER -->
+<div class="page-header">
+  <div class="page-header-inner">
+    <h1>Detect. Understand. <span class="accent">Explain.</span></h1>
+    <p>Upload surveillance video — dual-stream vision transformers detect anomalies and generate natural language incident reports.</p>
+    <div class="stats-strip" id="statsStrip">
+      <div class="stat-pill">
+        <div class="stat-pill-num" id="st-total">{{ stats.total }}</div>
+        <div class="stat-pill-label">Analyzed</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-pill-num c-red" id="st-anomalies">{{ stats.anomalies }}</div>
+        <div class="stat-pill-label">Anomalies</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-pill-num c-green" id="st-normal">{{ stats.normal }}</div>
+        <div class="stat-pill-label">Normal</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-pill-num" id="st-top" style="font-size:.95rem;padding-top:.2rem">{{ stats.top_class }}</div>
+        <div class="stat-pill-label">Top Detected</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN — single column, full width -->
+<div class="analyze-wrap">
+
+  <!-- UPLOAD CARD -->
+  <div class="card upload-card">
+    <div class="card-hd">
+      <span class="card-title">Upload Surveillance Video</span>
+      <div style="display:flex;align-items:center;gap:.75rem">
+        <div class="ds-label-inline">Dataset:</div>
+        <div class="ds-row" id="dsRow">
+          <button class="ds-btn active" data-ds="UCF-Crime"    onclick="setDataset(this)">UCF-Crime</button>
+          <button class="ds-btn"        data-ds="ShanghaiTech" onclick="setDataset(this)">ShanghaiTech</button>
+          <button class="ds-btn"        data-ds="CUHK Avenue"  onclick="setDataset(this)">CUHK Avenue</button>
+        </div>
+        <span class="card-hint">MP4 · AVI · MOV · MKV · WebM · max 500 MB</span>
+      </div>
+    </div>
+
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="video/*" hidden/>
+      <div class="drop-content" id="dropContent">
+        <div class="drop-icon-wrap">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+            <path d="M13 4v12M13 4L8 9M13 4l5 5" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M4 18h18M4 22h18" stroke="#93C5FD" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <p class="drop-main">Drag &amp; drop video here</p>
+        <p class="drop-sub">or <button class="drop-btn" onclick="document.getElementById('fileInput').click()">browse files</button></p>
+      </div>
+      <div id="dropPreview" style="display:none">
+        <div class="video-preview-box">
+          <video id="previewVideo" controls playsinline></video>
+        </div>
+        <div class="preview-bar">
+          <span class="preview-name" id="previewName"></span>
+          <div style="display:flex;align-items:center;gap:.5rem;flex-shrink:0">
+            <span class="preview-res" id="previewRes"></span>
+            <button class="preview-clear" onclick="clearFile()">✕ Remove</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="analyze-btn" id="analyzeBtn" disabled onclick="analyzeVideo()">
+      <span id="btnTxt">Select a video to analyze</span>
+      <div class="btn-spinner" id="btnSpinner" style="display:none"></div>
+    </button>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-card" id="progressCard" style="display:none">
+    <div class="prog-stages">
+      <div class="prog-stage" id="ps1"><div class="prog-dot"></div><span>Sampling frames from video</span></div>
+      <div class="prog-stage" id="ps2"><div class="prog-dot"></div><span>ResNet-50 spatial encoding + optical flow analysis</span></div>
+      <div class="prog-stage" id="ps3"><div class="prog-dot"></div><span>X-CLIP zero-shot classification across windows</span></div>
+      <div class="prog-stage" id="ps4"><div class="prog-dot"></div><span>Generating natural language incident report</span></div>
+    </div>
+  </div>
+
+  <!-- RESULT CARD -->
+  <div class="result-card" id="resultCard" style="display:none">
+
+    <div class="res-header" id="resHeader">
+      <span class="res-emoji" id="resEmoji"></span>
+      <div style="flex:1">
+        <span class="res-class" id="resClass"></span>
+        <span class="res-sub">
+          <span id="resConf"></span>
+          <span class="res-dataset-tag" id="resDs"></span>
+          <span class="res-model-tag"   id="resMdl"></span>
+        </span>
+      </div>
+    </div>
+
+    <div class="res-body">
+
+      <!-- Confidence -->
+      <div>
+        <div class="conf-row">
+          <span>Detection Confidence</span>
+          <span id="confVal"></span>
+        </div>
+        <div class="conf-track"><div class="conf-fill" id="confFill"></div></div>
+      </div>
+
+      <!-- Info grid -->
+      <div class="info-grid">
+        <div class="info-box"><span class="info-lbl">Duration</span>     <span class="info-val" id="iDur">—</span></div>
+        <div class="info-box"><span class="info-lbl">Frames</span>       <span class="info-val" id="iFrames">—</span></div>
+        <div class="info-box"><span class="info-lbl">Avg Motion</span>   <span class="info-val" id="iMotion">—</span></div>
+        <div class="info-box"><span class="info-lbl">Process Time</span> <span class="info-val" id="iTime">—</span></div>
+      </div>
+
+      <!-- Severity -->
+      <div class="sev-banner" id="sevBanner">
+        <span id="sevIcon"></span><span id="sevTxt"></span>
+      </div>
+
+      <!-- Narrative -->
+      <div class="narr-card">
+        <div class="narr-label">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none"><rect x="1" y="1" width="11" height="11" rx="2.5" stroke="#2563EB" stroke-width="1.4"/><path d="M3.5 4.5h6M3.5 7h4" stroke="#2563EB" stroke-width="1.4" stroke-linecap="round"/></svg>
+          Incident Report
+          <span style="font-family:'DM Mono',monospace;font-weight:400;opacity:.65;font-size:.67rem" id="modelLabel"></span>
+        </div>
+        <p class="narr-text" id="narr"></p>
+      </div>
+
+      <!-- Action -->
+      <div class="action-card">
+        <div class="action-lbl">Recommended Action</div>
+        <p class="action-text" id="actionTxt"></p>
+      </div>
+
+      <!-- Class scores -->
+      <div>
+        <div class="scores-lbl">Class Probability Distribution</div>
+        <div id="scoresBars"></div>
+      </div>
+
+      <!-- Motion chart -->
+      <div>
+        <div class="motion-lbl">Optical Flow — Motion Timeline</div>
+        <div class="motion-bars" id="motionBars"></div>
+      </div>
+
+      <!-- Incidents panel -->
+      <div id="incidentsWrap" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+          <div style="display:flex;align-items:center;gap:.6rem">
+            <span style="font-size:1rem">🚨</span>
+            <span style="font-weight:600;font-size:.95rem">Detected Incidents</span>
+            <span id="incidentCount" style="background:var(--red-lt);color:var(--red);border:1px solid var(--red-border);border-radius:20px;font-size:.72rem;font-weight:700;padding:.15rem .55rem">0</span>
+          </div>
+          <span style="font-size:.72rem;color:var(--text3)">Screenshot captured at peak motion frame</span>
+        </div>
+        <div id="incidentList"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RECENT DETECTIONS (below result) -->
+  <div id="recentWrap" style="display:none" class="card">
+    <div class="card-hd">
+      <span class="card-title">Recent Detections</span>
+      <a href="/history" class="card-link">View all →</a>
+    </div>
+    <div class="recent-list" id="recentList"></div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
